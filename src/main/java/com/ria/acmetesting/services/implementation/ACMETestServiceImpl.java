@@ -72,7 +72,10 @@ public class ACMETestServiceImpl implements ACMETestService {
 
     @Override
     @Transactional
-    public QuestionDTO starTest(String studentUsername){
+    public QuestionDTO startTest(String studentUsername){
+        if(studentUsername == null || studentUsername.isEmpty()){
+            throw new InvalidStudentUsernameException();
+        }
         Student student = studentRepository.findByUsername(studentUsername).orElseThrow(StudentNotFoundException::new);
         if(student.getCurrentSubject() == null) throw new SubjectNotSelectedException();
         if(checkIfAllowedToContinueTest(student)){
