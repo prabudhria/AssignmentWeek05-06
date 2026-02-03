@@ -15,7 +15,7 @@ public interface ACMETestService {
 
     void evalutateStudentAnswer(String studentUsername, String selectedOption);
 
-    QuestionDTO starTest(String studentUsername);
+    QuestionDTO startTest(String studentUsername);
 
     void markSubject(String studentUsername, String subject);
 

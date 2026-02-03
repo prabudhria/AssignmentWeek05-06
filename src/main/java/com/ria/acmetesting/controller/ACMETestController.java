@@ -38,10 +38,10 @@ public class ACMETestController {
         acmeTestService.markSubject(studentUsername, subject);
         return new ResponseEntity<>("Subject \"" + subject + "\" is selected successfully", HttpStatus.OK);
     }
-    @GetMapping(value = "/starttest")
+    @GetMapping(value = "/start-test")
     ResponseEntity<QuestionDTO> startTest(@RequestParam String studentUsername)
     {
-        return new ResponseEntity<>(acmeTestService.starTest(studentUsername), HttpStatus.OK);
+        return new ResponseEntity<>(acmeTestService.startTest(studentUsername), HttpStatus.OK);
     }
 
     @PostMapping(value = "/test")

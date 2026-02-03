@@ -3,6 +3,7 @@ package com.ria.acmetesting.controller;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ria.acmetesting.config.DBContainers;
+import com.ria.acmetesting.dtos.ErrorResponse;
 import com.ria.acmetesting.dtos.QuestionDTO;
 import com.ria.acmetesting.dtos.StudentDTO;
 import com.ria.acmetesting.respositories.StudentRepository;
@@ -87,7 +88,8 @@ public class ACMETestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(nullFieldStudent)))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
-        assertEquals( "The name, age or username cannot be null", response.getContentAsString());
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals( "The name, age or username cannot be null", errorResponse.getMessage());
     }
     @Test
     public void givenAlreadyUsedUsername_whenRegisterIsCalled_thenNotAcceptableIsThrown() throws Exception{
@@ -96,7 +98,8 @@ public class ACMETestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(studentWithSameUsername)))
                 .andExpect(MockMvcResultMatchers.status().isNotAcceptable())
                 .andReturn().getResponse();
-        assertEquals( "This username has already been taken, kindly try another username", response.getContentAsString());
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals( "This username has already been taken, kindly try another username", errorResponse.getMessage());
 
     }
     @Test
@@ -116,6 +119,19 @@ public class ACMETestControllerTest {
     }
 
     @Test
+    public void givenNonExistentStudent_whenStartTestIsCalled_thenThrowNotFound() throws Exception {
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "nonExistentUser"))
+                .andExpect(MockMvcResultMatchers.status().isNotFound())
+                .andReturn().getResponse();
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("Student not found", errorResponse.getMessage());
+        assertEquals(404, errorResponse.getStatus());
+        assertEquals("Not Found", errorResponse.getError());
+        assertEquals("/user/start-test", errorResponse.getPath());
+        assertThat(errorResponse.getTimestamp()).isBeforeOrEqualTo(java.time.LocalDateTime.now());
+    }
+
+    @Test
     public void testMarkSubject() throws Exception {
         params.add("subject", "Maths");
         response = mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
@@ -127,11 +143,21 @@ public class ACMETestControllerTest {
     }
 
     @Test
-    public void givenSubjectNotSelected_whenStartTestIsCalled_thenThrowBadRequest() throws Exception {
-        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+    public void givenNullUsername_whenStartTestIsCalled_thenThrowBadRequest() throws Exception {
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", ""))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
-        assertEquals("Select the subject first", response.getContentAsString());
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("Student username cannot be null or empty", errorResponse.getMessage());
+    }
+
+    @Test
+    public void givenSubjectNotSelected_whenStartTestIsCalled_thenThrowBadRequest() throws Exception {
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
+                .andExpect(MockMvcResultMatchers.status().isBadRequest())
+                .andReturn().getResponse();
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("Select the subject first", errorResponse.getMessage());
     }
 
     @Test
@@ -140,7 +166,7 @@ public class ACMETestControllerTest {
 
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params));
 
-        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk())
                 .andReturn().getResponse();
 
@@ -152,10 +178,11 @@ public class ACMETestControllerTest {
         params.remove("subject");
         params.add("selectedOption", "d");
         mockMvc.perform(MockMvcRequestBuilders.post("/user/test").params(params));
-        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
-        assertEquals("The test has already started", response.getContentAsString());
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("The test has already started", errorResponse.getMessage());
 
     }
 
@@ -163,7 +190,7 @@ public class ACMETestControllerTest {
     public void givenTestHasEnded_whenStartTestIsCalled_thenThrowBadRequest() throws Exception {
         params.add("subject", "Maths");
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params));
-        mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
         params.remove("subject");
         params.add("selectedOption", "d");
@@ -172,11 +199,12 @@ public class ACMETestControllerTest {
             mockMvc.perform(MockMvcRequestBuilders.post("/user/test").params(params));
             allowedAttempts--;
         }
-        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
 
-        assertEquals("The test has ended, please select next subject or finish", response.getContentAsString());
+        assertEquals("The test has ended, please select next subject or finish", errorResponse.getMessage());
 
     }
 
@@ -187,7 +215,8 @@ public class ACMETestControllerTest {
         response = mockMvc.perform(MockMvcRequestBuilders.post("/user/test").params(params))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
-        assertEquals("Kindly start the test first", response.getContentAsString());
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("Kindly start the test first", errorResponse.getMessage());
 
     }
     @Test
@@ -195,7 +224,7 @@ public class ACMETestControllerTest {
         params.add("subject", "Maths");
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
                 .andExpect(MockMvcResultMatchers.status().isOk());
-        mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
 
         params.remove("subject");
@@ -212,7 +241,7 @@ public class ACMETestControllerTest {
         params.add("subject", "Maths");
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
                 .andExpect(MockMvcResultMatchers.status().isOk());
-        mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
         params.remove("subject");
         params.add("selectedOption", "d");
@@ -225,15 +254,16 @@ public class ACMETestControllerTest {
         response = mockMvc.perform(MockMvcRequestBuilders.get("/user/test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andReturn().getResponse();
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
 
-        assertEquals("The test has ended, please select next subject or finish", response.getContentAsString());
+        assertEquals("The test has ended, please select next subject or finish", errorResponse.getMessage());
     }
     @Test
     public void testGetNextQuestion() throws Exception {
         params.add("subject", "Maths");
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
                 .andExpect(MockMvcResultMatchers.status().isOk());
-        mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
 
         params.remove("subject");
@@ -256,7 +286,7 @@ public class ACMETestControllerTest {
 
         mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
                 .andExpect(MockMvcResultMatchers.status().isOk());
-        mockMvc.perform(MockMvcRequestBuilders.get("/user/starttest").param("studentUsername", "testUsername"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "testUsername"))
                 .andExpect(MockMvcResultMatchers.status().isOk());
 
         params.remove("subject");
