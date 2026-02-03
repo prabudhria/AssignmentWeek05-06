@@ -119,6 +119,19 @@ public class ACMETestControllerTest {
     }
 
     @Test
+    public void givenNonExistentStudent_whenStartTestIsCalled_thenThrowNotFound() throws Exception {
+        response = mockMvc.perform(MockMvcRequestBuilders.get("/user/start-test").param("studentUsername", "nonExistentUser"))
+                .andExpect(MockMvcResultMatchers.status().isNotFound())
+                .andReturn().getResponse();
+        ErrorResponse errorResponse = objectMapper.readValue(response.getContentAsString(), ErrorResponse.class);
+        assertEquals("Student not found", errorResponse.getMessage());
+        assertEquals(404, errorResponse.getStatus());
+        assertEquals("Not Found", errorResponse.getError());
+        assertEquals("/user/start-test", errorResponse.getPath());
+        assertThat(errorResponse.getTimestamp()).isBeforeOrEqualTo(java.time.LocalDateTime.now());
+    }
+
+    @Test
     public void testMarkSubject() throws Exception {
         params.add("subject", "Maths");
         response = mockMvc.perform(MockMvcRequestBuilders.post("/user/subject").params(params))
